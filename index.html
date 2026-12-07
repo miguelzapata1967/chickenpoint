@@ -263,6 +263,13 @@ nav.tabs a[aria-current="page"]{background:#ffffff;color:#111111}
 .contacto b{display:block;color:#ff6b6e;font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
 .contacto a{color:#ffffff;font-weight:700;text-decoration:underline;text-decoration-color:#d7262b;text-underline-offset:3px;word-break:break-word}
 main{padding-bottom:32px}
+.catblock summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.catblock summary::-webkit-details-marker{display:none}
+.catblock summary h2{margin:0;flex-wrap:wrap;min-width:0}
+.catblock summary .cnt{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+.catblock summary .cnt::after{content:"";width:10px;height:10px;border-right:3px solid var(--accent);border-bottom:3px solid var(--accent);transform:rotate(45deg) translateY(-3px);transition:transform .2s}
+.catblock[open] summary .cnt::after{transform:rotate(-135deg) translateY(-3px)}
+.catblock summary:hover{border-color:var(--accent)}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 </style>
 
@@ -434,7 +441,7 @@ function renderAlerts(){
 
 // ---------- TIENDA ----------
 let cart = {}; try{cart=JSON.parse(localStorage.getItem("cp-cart")||"{}")}catch(e){}
-let catFiltro="todas";
+let catFiltro="todas"; const abiertas=new Set(["carnes"]);
 const saveCart=()=>{try{localStorage.setItem("cp-cart",JSON.stringify(cart))}catch(e){}};
 function renderTienda(){
   const el=$("#v-tienda");
@@ -450,11 +457,9 @@ function renderTienda(){
     </div></div>`;
   if(!loaded.productos){ el.innerHTML=html+`<div class="card empty-state muted">Cargando productos…</div>`; return }
   if(!prods.length){ el.innerHTML=html+`<div class="card empty-state"><h2>Todavía no hay productos</h2><p class="muted">Cargalos desde <a href="#admin">Administrar</a>.</p></div>`; return }
-  html+=`<div class="cats" role="group" aria-label="Filtrar por categoría"><button data-cat="todas" aria-pressed="${catFiltro==="todas"}">Todo</button>${cats.map(c=>`<button data-cat="${c[0]}" aria-pressed="${catFiltro===c[0]}">${esc(c[1])}</button>`).join("")}</div>`;
   for(const [cid,cn,sub] of cats){
-    if(catFiltro!=="todas"&&catFiltro!==cid) continue;
     const ps=prods.filter(p=>catOf(p)===cid);
-    html+=`<div class="catblock"><h2>${esc(cn)} ${sub?`<small>${esc(sub)}</small>`:""}</h2><div class="grid">`;
+    html+=`<details class="catblock" data-cat="${cid}" ${abiertas.has(cid)?"open":""}><summary><h2>${esc(cn)} ${sub?`<small>${esc(sub)}</small>`:""}</h2><span class="cnt">${ps.length} ${ps.length===1?"producto":"productos"}</span></summary><div class="grid">`;
     for(const p of ps){
       const q=cart[p.id]||0;
       html+=`<article class="card prod ${q?"in":""}">
@@ -465,9 +470,10 @@ function renderTienda(){
           :`<button class="btn pri" data-inc="${esc(p.id)}">Agregar ${p.unidad==="kg"?"½ kg":""}</button>`}</div>
       </article>`;
     }
-    html+=`</div></div>`;
+    html+=`</div></details>`;
   }
   el.innerHTML=html;
+  el.querySelectorAll("details.catblock").forEach(d=>d.addEventListener("toggle",()=>{d.open?abiertas.add(d.dataset.cat):abiertas.delete(d.dataset.cat)}));
 }
 function cartLines(){
   return Object.entries(cart).map(([id,q])=>{const p=S.productos.find(x=>x.id===id);return p&&q>0?{p,q,...precioLinea(p,q)}:null}).filter(Boolean);
