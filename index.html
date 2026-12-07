@@ -298,6 +298,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   <div><b>Dirección</b>Av. Francisco Beiró 3326<br>CP 1419, Villa del Parque, CABA<br><a href="https://www.google.com/maps/search/?api=1&amp;query=Av.%20Francisco%20Beir%C3%B3%203326%2C%20CABA" target="_blank" rel="noopener">Ver en el mapa</a></div>
   <div><b>Teléfono</b><a href="tel:+541130913326">11 3091-3326</a><b>WhatsApp</b><a href="https://wa.me/5491123205981" target="_blank" rel="noopener">11 2320-5981</a></div>
   <div><b>Email</b><a href="mailto:chickenpoint3326@gmail.com">chickenpoint3326@gmail.com</a></div>
+  <div><b>Formas de pago</b>Transferencia (alias: Granjacp1)<br>Cuenta DNI · Banco Provincia<br>QR Mercado Pago<br>Débito / Crédito<br>Efectivo</div>
 </div></footer>
 <script>
 (function(){ // Foto de Villa del Parque en el pie: cambia una vez por día (hora de Buenos Aires)
@@ -458,7 +459,7 @@ function renderTienda(){
     <img src="banner-chicken-point.jpg" alt="Chicken Point: venta de productos de pollo en CABA. Milanesas, hamburguesas, nuggets, alitas y pollo fresco">
     <div><div class="eyebrow">Pollería en Villa del Parque, CABA</div>
       <h1>Todo el sabor del pollo en un solo lugar</h1>
-      <p>Armá tu pedido acá, pagalo con Mercado Pago, transferencia o tarjeta y te avisamos cuando está listo para retirar o salir a domicilio.</p>
+      <p>Armá tu pedido acá, pagalo con transferencia, Cuenta DNI, QR de Mercado Pago, tarjeta o efectivo y te avisamos cuando está listo para retirar o salir a domicilio.</p>
       <div class="facts"><span>Pollo fresco del día</span><span>Congelados de primera</span><span>${destacados.length} promos activas</span></div>
     </div></div>`;
   if(!loaded.productos){ el.innerHTML=html+`<div class="card empty-state muted">Cargando productos…</div>`; return }
@@ -522,10 +523,8 @@ function openCheckout(){
       <label><input type="radio" name="entrega" value="retiro" ${form.entrega==="retiro"?"checked":""}> Retiro en el local</label>
       <label><input type="radio" name="entrega" value="envio" ${form.entrega==="envio"?"checked":""}> Envío a domicilio</label></div></div>
     <label class="f full" id="dirwrap" ${form.entrega==="envio"?"":"hidden"}>Dirección<input type="text" id="f-dir" value="${esc(form.dir)}" autocomplete="street-address" placeholder="Calle, altura, piso"></label>
-    <div class="f full"><span class="f">Pago electrónico</span><div class="seg">
-      <label><input type="radio" name="pago" value="mp" ${form.pago==="mp"?"checked":""}> Mercado Pago (QR)</label>
-      <label><input type="radio" name="pago" value="transf" ${form.pago==="transf"?"checked":""}> Transferencia</label>
-      <label><input type="radio" name="pago" value="tarjeta" ${form.pago==="tarjeta"?"checked":""}> Débito / crédito</label></div></div>
+    <div class="f full"><span class="f">Forma de pago</span><div class="seg">
+      ${PAGOS.map(([k,n])=>`<label><input type="radio" name="pago" value="${k}" ${form.pago===k?"checked":""}> ${esc(n)}</label>`).join("")}</div></div>
     <label class="f full">Aclaraciones<textarea id="f-nota" rows="2" placeholder="Ej.: milanesas cortadas finitas">${esc(form.nota)}</textarea></label>
     <button class="btn pri full" type="submit" style="padding:14px;font-size:17px">Confirmar pedido · ${money(tot)}</button>
   </form>`;
@@ -546,7 +545,8 @@ function readForm(){
     pago:P.querySelector("input[name=pago]:checked")?.value||"mp",nota:P.querySelector("#f-nota").value.trim()};
   try{localStorage.setItem("cp-form",JSON.stringify({...form,nota:""}))}catch(e){}
 }
-const PAGO_N={mp:"Mercado Pago",transf:"Transferencia",tarjeta:"Tarjeta"};
+const PAGOS=[["transf","Transferencia (alias: Granjacp1)"],["cuentadni","Cuenta DNI (Banco Provincia)"],["mp","QR Mercado Pago"],["tarjeta","Débito / Crédito"],["efectivo","Efectivo"]];
+const PAGO_N=Object.fromEntries(PAGOS);
 let enviando=false;
 async function enviarPedido(){
   if(enviando) return;
