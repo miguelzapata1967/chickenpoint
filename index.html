@@ -31,7 +31,7 @@
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{background:transparent;color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
-.barrio{position:fixed;inset:0;z-index:-1;background:url(fondo-barrio.jpg?v=5) left bottom/cover no-repeat}
+.barrio{position:fixed;inset:0;z-index:-1;background:url(fondo-barrio.jpg?v=6) center bottom/cover no-repeat}
 .barrio::after{content:"";position:absolute;inset:0;background:var(--veil)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--brand)}
 h1,h2,h3{font-family:var(--f-display);font-weight:400;letter-spacing:.2px;text-wrap:balance;margin:0}
@@ -244,7 +244,6 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:70
 :root{--navy:#111111;--navy-2:#2b2b2b;--yellow:#ffffff;--bg:#f4f4f4;--hi:#d7262b;--brand:#111111;--veil:rgba(255,255,255,.5)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0b0b;--surface:#181818;--surface-2:#232323;--line:#353535;--brand:#000000;--hi:#ff4b4f;--veil:rgba(0,0,0,.55)}}
 :root[data-theme="dark"]{--bg:#0b0b0b;--surface:#181818;--surface-2:#232323;--line:#353535;--brand:#000000;--hi:#ff4b4f;--veil:rgba(0,0,0,.55)}
-.barrio{background-position:center center!important}
 .barrio::after{background:var(--veil)!important}
 .logo b{color:#ff3b3f}
 nav.tabs a[aria-current="page"]{background:#ffffff;color:#111111}
@@ -273,7 +272,8 @@ main{padding-bottom:32px}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 </style>
 
-</head><body><header class="top">
+</head><body><div class="barrio" aria-hidden="true"></div>
+<header class="top">
   <div class="wrap">
     <a class="logo" href="#tienda">Chicken <b>Point</b> <small>Villa del Parque</small></a>
     <nav class="tabs" aria-label="Secciones">
