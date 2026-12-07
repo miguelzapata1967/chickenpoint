@@ -291,6 +291,8 @@ main{padding-bottom:32px}
 .catblock[open] summary .cnt::after{transform:rotate(-135deg) translateY(-3px)}
 .catblock summary:hover{border-color:var(--accent)}
 .userbar{display:flex;gap:8px;align-items:center;font-size:12px;color:#cfcfcf}.userbar:empty{display:none}.userbar .btn{color:#fff;border-color:#fff;background:transparent}
+.anular{display:block;margin:8px 0 0 auto;background:none;border:0;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px}
+.anular.si{color:#fff;background:var(--red);text-decoration:none;border-radius:8px;padding:6px 10px;font-weight:700}
 .rt td.r,.rt th.r{text-align:right}.rt tr.quieto td{color:var(--muted)}.rt td{padding:5px 8px}
 @media print{
   .top,.alertbar,.demo,.contacto,.cartbar,.toast,.no-print,#login,.loginbox{display:none!important}
@@ -864,6 +866,7 @@ function renderPantalla(){
         ${k==="listo"&&avisoListo(p)?`<a class="btn sm ${p.avisado?"ghost":"brand"}" style="margin-top:6px" data-avisar="${esc(p.id)}" href="${esc(avisoListo(p).url)}" target="_blank" rel="noopener">${p.avisado?"✓ Avisado · avisar de nuevo":avisoListo(p).txt}</a>`:""}
         <div class="b">${PREV[k]?`<button class="btn sm ghost" data-back="${esc(p.id)}" aria-label="Volver a ${EST_N[PREV[k]]}">↩</button>`:""}
           ${NEXT[k]?`<button class="btn sm go ${k}" data-go="${esc(p.id)}">${GO_TXT[k]} →</button>`:""}</div>
+        <button class="anular" data-anular="${esc(p.id)}">Anular pedido</button>
       </article>`;
     }
     html+=`</div>`;
@@ -878,7 +881,19 @@ function bindPantalla(){
   el.querySelector("#demo-ped").onclick=pedidoPrueba;
   el.querySelector("#wa-ped").onclick=abrirCargaWA;
 }
+const anulando=new Set();
+async function anularPedido(b){ const id=b.dataset.anular, p=S.pedidos.find(x=>x.id===id); if(!p) return;
+  if(!anulando.has(id)){ anulando.add(id); b.textContent="¿Seguro? Tocá de nuevo para anular"; b.classList.add("si"); setTimeout(()=>{anulando.delete(id); if(b.isConnected){b.textContent="Anular pedido"; b.classList.remove("si");}},5000); return; }
+  b.disabled=true; b.textContent="Anulando…";
+  if(p.descontado!==false){ // ya se habían descontado los ingredientes: se devuelven
+    const uso={}; for(const it of (p.items||[])){ const pr=prodDe(it.id,it.nombre); if(pr) for(const r of (pr.receta||[])) uso[r.insumo]=(uso[r.insumo]||0)+(+r.cant||0)*(+it.cant||0); }
+    for(const [iid,c] of Object.entries(uso)){ const i=S.insumos.find(x=>x.id===iid); if(!i||!c) continue;
+      const ns=+((+i.stock||0)+c).toFixed(3); if(await safe(store.update("insumos",iid,{stock:ns}))) mov(i,c,"ajuste","Anulación pedido #"+(p.numero||"")+" "+(p.cliente||""),ns); }
+  }
+  await safe(store.del("pedidos",id),`Pedido #${p.numero||""} anulado${p.descontado!==false?" y stock devuelto":""}`);
+}
 $("#v-pantalla").addEventListener("click",async e=>{
+  const an=e.target.closest("button[data-anular]"); if(an){ await anularPedido(an); return; }
   const av=e.target.closest("a[data-avisar]"); if(av){ await safe(store.update("pedidos",av.dataset.avisar,{avisado:Date.now()}),"Aviso marcado como enviado"); return }
   const b=e.target.closest("button[data-go],button[data-back]"); if(!b) return;
   const id=b.dataset.go||b.dataset.back; const p=S.pedidos.find(x=>x.id===id); if(!p) return;
@@ -895,7 +910,7 @@ function agendaHTML(fut){ // pedidos por adelantado, agrupados por día
   let dia="";
   for(const p of fut){
     if(p.fecha!==dia){ dia=p.fecha; h+=`<h3 style="margin:12px 0 6px;text-transform:capitalize">${esc(fechaLarga(dia))}</h3>`; }
-    h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)"><b class="num">${esc(p.hora||"")} hs</b><b>#${esc(p.numero)}</b><span>${esc(p.cliente||"")}${p.telefono?" · "+esc(p.telefono):""}</span><span class="muted">${(p.items||[]).map(it=>esc(qty(it.cant,it.unidad))+" "+esc(it.nombre)).join(", ")}</span><span class="num">${money(p.total)}</span>${p.origen==="whatsapp"?"<span>📲</span>":""}</div>`;
+    h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)"><b class="num">${esc(p.hora||"")} hs</b><b>#${esc(p.numero)}</b><span>${esc(p.cliente||"")}${p.telefono?" · "+esc(p.telefono):""}</span><span class="muted">${(p.items||[]).map(it=>esc(qty(it.cant,it.unidad))+" "+esc(it.nombre)).join(", ")}</span><span class="num">${money(p.total)}</span>${p.origen==="whatsapp"?"<span>📲</span>":""}<button class="anular" data-anular="${esc(p.id)}">Anular</button></div>`;
   }
   return h+`</section>`;
 }
