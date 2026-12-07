@@ -421,6 +421,7 @@ function route(){
   const h=location.hash.replace("#","");
   view=VIEWS.includes(h)?h:"tienda";
   for(const v of VIEWS) $("#v-"+v).hidden = v!==view;
+  const pie=document.getElementById("contacto"); if(pie) pie.hidden = view!=="tienda"; // el pie solo en la página principal
   document.querySelectorAll("nav.tabs a").forEach(a=>{ if(a.dataset.v===view)a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current") });
   render(); renderCartbar();
 }
