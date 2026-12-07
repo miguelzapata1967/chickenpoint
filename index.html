@@ -1170,15 +1170,28 @@ function renderReportes(){
     <div class="reporte"><div class="rephd" style="display:flex;align-items:center;gap:14px;margin-top:14px"><img src="mascota-chicken-point.jpg" alt="" width="60" height="60" style="border-radius:50%">
       <div><h1 style="margin:0">Reporte diario · Chicken Point</h1><div class="muted">${esc(fechaLarga.charAt(0).toUpperCase()+fechaLarga.slice(1))}</div></div></div>`;
   h+=card("Resumen del día",`<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
-    ${[["Pedidos",peds.length],["Ventas",money(ventas)],["Ticket promedio",peds.length?money(ventas/peds.length):"—"],["Pérdidas (desperdicio)",money(perdidas)]].map(([a,b])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><div class="muted" style="font-size:13px">${a}</div><div class="num" style="font-size:24px;font-weight:800">${b}</div></div>`).join("")}</div>
+    ${[["Pedidos",peds.length],["Ventas",money(ventas)],["Ticket promedio",peds.length?money(ventas/peds.length):"—"],["Pérdidas (desperdicio)",money(perdidas)],["Encargos a entregar",S.pedidos.filter(p=>p.fecha===d&&p.creado&&p.fecha>fechaBA(p.creado)).length]].map(([a,b])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><div class="muted" style="font-size:13px">${a}</div><div class="num" style="font-size:24px;font-weight:800">${b}</div></div>`).join("")}</div>
     ${peds.length?`<p class="muted" style="margin:10px 0 0">Por canal: ${Object.entries(porOrigen).map(([o,n])=>`${o} ${n}`).join(" · ")}</p>`:""}`);
   const cats=CATS.filter(c=>cat[c[0]]).concat(Object.keys(cat).filter(k=>!CAT_KEYS.includes(k)).map(k=>[k,k]));
   h+=card("Ventas por categoría",!cats.length?`<p class="muted">No hubo ventas este día.</p>`:`<table class="atable rt"><thead><tr><th>Categoría</th><th>Producto</th><th class="r">Cantidad</th><th class="r">Ventas $</th><th class="r">% del día</th></tr></thead><tbody>
     ${cats.map(([k,n])=>{const C=cat[k]; return `<tr class="cat"><td colspan="3"><b>${esc(n)}</b></td><td class="r num"><b>${money(C.total)}</b></td><td class="r num"><b>${pct(C.total)}</b></td></tr>`+
       Object.values(C.prods).sort((a,b)=>b.total-a.total).map(P=>`<tr><td></td><td>${esc(P.nombre)}</td><td class="r num">${esc(qty(P.cant,P.u))}</td><td class="r num">${money(P.total)}</td><td class="r num">${pct(P.total)}</td></tr>`).join("")}).join("")}
     <tr class="cat"><td colspan="3"><b>Total</b></td><td class="r num"><b>${money(ventas)}</b></td><td></td></tr></tbody></table>`);
-  h+=card("Pedidos",!peds.length?`<p class="muted">No hubo pedidos este día.</p>`:`<table class="atable rt"><thead><tr><th>#</th><th>Hora</th><th>Cliente</th><th>Canal</th><th>Estado</th><th>Detalle</th><th class="r">Total</th></tr></thead><tbody>
-    ${peds.map(p=>`<tr><td class="num">${esc(p.numero||"")}</td><td class="num">${new Date(p.creado).toLocaleTimeString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(p.cliente||"")}</td><td>${esc(ORIGEN[p.origen]||"Local")}</td><td>${esc(EST_N[p.estado]||p.estado||"")}</td>
+  const esEnc=p=>p.fecha&&p.creado&&p.fecha>fechaBA(p.creado);
+  const ordF=(a,b)=>((a.fecha||"")+(a.hora||"")).localeCompare((b.fecha||"")+(b.hora||""));
+  const encDia=S.pedidos.filter(p=>esEnc(p)&&p.fecha===d).sort(ordF);
+  const encProx=S.pedidos.filter(p=>esEnc(p)&&p.fecha>d&&p.estado!=="entregado").sort(ordF);
+  const fCorta=f=>f?new Date(f+"T12:00:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"numeric"}):"";
+  const tablaEnc=(ls,conFecha)=>`<table class="atable rt"><thead><tr>${conFecha?"<th>Entrega</th>":""}<th>Hora</th><th>Cliente</th><th>Teléfono</th><th>Retiro/envío</th><th>Encargado el</th><th>Estado</th><th>Detalle</th><th class="r">Total</th></tr></thead><tbody>
+    ${ls.map(p=>`<tr>${conFecha?`<td class="num">${esc(fCorta(p.fecha))}</td>`:""}<td class="num">${esc(p.hora||"")}</td><td>${esc(p.cliente||"")}</td><td class="num">${esc(p.telefono||"")}</td><td>${p.entrega==="envio"?"Envío"+(p.direccion?": "+esc(p.direccion):""):"Retira"}</td>
+      <td class="num">${esc(fCorta(fechaBA(p.creado)))}</td><td>${esc(EST_N[p.estado]||p.estado||"")}</td><td style="font-size:13px">${esc((p.items||[]).map(i=>qty(+i.cant||0,i.unidad)+" "+i.nombre).join(", "))}${p.nota?`<br><i>${esc(p.nota)}</i>`:""}</td><td class="r num">${money(p.total)}</td></tr>`).join("")}
+    <tr class="cat"><td colspan="${conFecha?8:7}"><b>Total</b></td><td class="r num"><b>${money(ls.reduce((a,p)=>a+(+p.total||0),0))}</b></td></tr></tbody></table>`;
+  h+=card("Pedidos por encargo (por adelantado)",`<h3 style="margin:0 0 6px">Para entregar este día · ${encDia.length}</h3>
+    ${encDia.length?tablaEnc(encDia,false):`<p class="muted">No hay encargos para entregar este día.</p>`}
+    <h3 style="margin:16px 0 6px">Encargados para los próximos días · ${encProx.length}</h3>
+    ${encProx.length?tablaEnc(encProx,true):`<p class="muted">No hay encargos pendientes para después de este día.</p>`}`);
+  h+=card("Pedidos recibidos este día",!peds.length?`<p class="muted">No hubo pedidos este día.</p>`:`<table class="atable rt"><thead><tr><th>#</th><th>Hora</th><th>Cliente</th><th>Canal</th><th>Estado</th><th>Entrega</th><th>Detalle</th><th class="r">Total</th></tr></thead><tbody>
+    ${peds.map(p=>`<tr><td class="num">${esc(p.numero||"")}</td><td class="num">${new Date(p.creado).toLocaleTimeString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(p.cliente||"")}</td><td>${esc(ORIGEN[p.origen]||"Local")}</td><td>${esc(EST_N[p.estado]||p.estado||"")}</td><td class="num">${p.fecha&&p.fecha!==d?"📅 "+esc(fCorta(p.fecha))+" "+esc(p.hora||""):"Hoy"}</td>
       <td style="font-size:13px">${esc((p.items||[]).map(i=>qty(+i.cant||0,i.unidad)+" "+i.nombre).join(", "))}</td><td class="r num">${money(p.total)}</td></tr>`).join("")}</tbody></table>`);
   const catsIns=CATS.filter(c=>filasIns[c[0]]);
   h+=card("Movimiento de stock por categoría",`<table class="atable rt"><thead><tr><th>Insumo / corte</th><th class="r">Al abrir</th><th class="r">Entradas</th><th class="r">Ventas</th><th class="r">Pérdidas</th><th class="r">Ajustes</th><th class="r">Al cerrar</th></tr></thead><tbody>
