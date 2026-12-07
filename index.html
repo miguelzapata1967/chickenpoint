@@ -593,6 +593,7 @@ function renderTienda(){
       <h1>Calidad y sabor en un solo lugar</h1>
       <p>Armá tu pedido acá, pagalo con transferencia, Cuenta DNI, QR de Mercado Pago, tarjeta o efectivo y te avisamos cuando está listo para retirar o salir a domicilio.</p>
       <div class="facts"><span>Pollo fresco del día</span><span>Congelados de primera</span><span>${destacados.length} promos activas</span></div>
+      <button class="btn pri" id="hacer-pedido" style="margin-top:14px;padding:14px 24px;font-size:18px">🛒 Hacer mi pedido</button>
     </div></div>`;
   if(!loaded.productos){ el.innerHTML=html+`<div class="card empty-state muted">Cargando productos…</div>`; return }
   if(!prods.length){ el.innerHTML=html+`<div class="card empty-state"><h2>Todavía no hay productos</h2><p class="muted">Cargalos desde <a href="#admin">Administrar</a>.</p></div>`; return }
@@ -631,8 +632,9 @@ function cartLines(){
 }
 function renderCartbar(){
   const ls=cartLines(); const bar=$("#cartbar");
-  bar.hidden = view!=="tienda" || !ls.length;
-  if(!ls.length) return;
+  bar.hidden = !(view==="tienda"||view==="precios") || !loaded.productos;
+  $("#cart-open").textContent = ls.length ? "Hacer pedido" : (view==="precios" ? "Ir a pedir" : "Cómo pedir");
+  if(!ls.length){ $("#cart-tot").textContent=""; $("#cart-sum").textContent="Tocá «Agregar» para armar tu pedido"; return; }
   $("#cart-tot").textContent=money(ls.reduce((a,l)=>a+l.total,0));
   $("#cart-sum").textContent=ls.length+(ls.length===1?" producto: ":" productos: ")+ls.map(l=>l.p.nombre).join(", ");
 }
@@ -645,7 +647,13 @@ $("#v-tienda").addEventListener("click",e=>{
   if(!cart[id]) delete cart[id];
   saveCart(); renderTienda(); renderCartbar();
 });
-$("#cart-open").onclick=()=>openCheckout();
+$("#cart-open").onclick=()=>cartLines().length?openCheckout():irAPedir();
+function irAPedir(){ // sin productos en el carrito: lleva al menú y abre la primera categoría
+  if(view!=="tienda"){ location.hash="tienda"; setTimeout(irAPedir,150); return; }
+  const d=document.querySelector("#v-tienda details.catblock"); if(d){ d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); }
+  toast("Elegí los productos con el botón «Agregar» y después tocá «Hacer pedido» abajo.");
+}
+document.addEventListener("click",e=>{ if(e.target.closest("#hacer-pedido")) cartLines().length?openCheckout():irAPedir(); });
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
 function closeSheet(){$("#sheet").hidden=true}
