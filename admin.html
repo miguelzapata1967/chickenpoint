@@ -1072,6 +1072,8 @@ function renderAdmin(){
     <p class="muted" style="margin:6px 0 0;max-width:72ch">Los cambios se guardan solos al salir de cada casilla y se ven al instante en la tienda, la lista de precios y la pantalla.</p></div>
     <div class="kpis"><div class="card kpi"><b class="num">${pedHoy.length}</b>pedidos hoy</div><div class="card kpi"><b class="num">${money(pedHoy.reduce((a,p)=>a+(+p.total||0),0))}</b>vendido hoy</div>
       <div class="card kpi"><b class="num">${all.filter(p=>p.activo!==false).length}</b>productos activos</div><div class="card kpi"><b class="num">${all.filter(p=>p.promo&&p.promo.cant>0).length}</b>promos</div><div class="card kpi ${all.some(p=>p.activo!==false&&faltante(p))?"crit":""}"><b class="num">${all.filter(p=>p.activo!==false&&faltante(p)).length}</b>ocultos por falta de ingredientes</div></div>
+    ${(()=>{const ps=all.filter(p=>catOf(p)==="pescado"&&!(p.receta||[]).some(r=>r.insumo&&r.insumo!=="pescado"));
+      return ps.length&&mode==="db"||ps.length&&mode==="demo"?`<div class="card" style="padding:14px"><b>Stock por tipo de pescado:</b> ${esc(ps.map(p=>p.nombre).join(", "))} comparten un stock general o no tienen. <button class="btn brand sm" id="pesc-ins">Crear un stock en kg para cada pescado</button></div>`:""})()}
     ${faltan.length?`<div class="card" style="padding:14px;border:2px solid var(--red)"><b>Faltan ${faltan.length} productos del panel anterior</b> (${esc(faltan.map(p=>p.nombre).join(", "))}). <button class="btn pri sm" id="traer">Traer del panel anterior</button></div>`:""}
     <form class="card toolbar" id="new-prod" style="padding:14px"><b style="flex-basis:100%">Agregar producto</b>
       <label class="f">Nombre<input type="text" id="np-nombre" required placeholder="Ej.: Suprema rellena"></label>
@@ -1115,6 +1117,10 @@ async function recetaDeCorte(nombre,unidad){ // tipo de corte escrito: usa el in
     if(!S.insumos.some(x=>x.id===id)) await safe(store.set("insumos",id,i),`Nuevo corte "${nombre}" agregado a Insumos`); }
   return [{insumo:i.id,cant:1}];
 }
+$("#v-admin").addEventListener("click",async e=>{ if(e.target.id!=="pesc-ins") return; e.target.disabled=true; e.target.textContent="Creando…";
+  for(const p of S.productos.filter(p=>catOf(p)==="pescado"&&!(p.receta||[]).some(r=>r.insumo&&r.insumo!=="pescado"))){
+    const iid=await insumoIdDe(p.nombre,"kg"); if(iid) await safe(store.update("productos",p.id,{receta:[{insumo:iid,cant:1}]})); }
+  toast("Listo: cargá los kilos de cada pescado en Insumos"); });
 $("#v-admin").addEventListener("click",async e=>{ if(e.target.id!=="traer") return; e.target.disabled=true; e.target.textContent="Cargando…";
   for(const d of SEED.productos) await safe(store.set("productos",d.id,d)); toast("Productos actualizados"); });
 $("#v-admin").addEventListener("change",async e=>{
