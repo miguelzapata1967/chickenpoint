@@ -522,6 +522,9 @@ function openCheckout(){
   <form id="fo" class="fgrid">
     <label class="f">Nombre y apellido<input type="text" id="f-nombre" required value="${esc(form.nombre)}" autocomplete="name" placeholder="Ej.: Ana Pérez"></label>
     <label class="f">Celular y/o teléfono<input type="tel" id="f-tel" required value="${esc(form.tel)}" autocomplete="tel" placeholder="11 5555-5555"></label>
+    <div class="f full"><span class="f">¿Cómo te avisamos cuando el pedido esté listo?</span><div class="seg">
+      ${AVISOS.map(([k,n])=>`<label><input type="radio" name="aviso" value="${k}" ${(form.aviso||"whatsapp")===k?"checked":""}> ${esc(n)}</label>`).join("")}</div></div>
+    <label class="f full" id="mailwrap" ${form.aviso==="email"?"":"hidden"}>Email<input type="email" id="f-email" value="${esc(form.email||"")}" autocomplete="email" placeholder="nombre@ejemplo.com"></label>
     <div class="f full"><span class="f">Entrega</span><div class="seg">
       <label><input type="radio" name="entrega" value="retiro" ${form.entrega==="retiro"?"checked":""}> Retiro en el local</label>
       <label><input type="radio" name="entrega" value="envio" ${form.entrega==="envio"?"checked":""}> Envío a domicilio</label></div></div>
@@ -542,6 +545,7 @@ function openCheckout(){
     readForm(); cart[id]=Math.max(0,+((cart[id]||0)+(b.dataset.inc?st:-st)).toFixed(2)); if(!cart[id])delete cart[id];
     saveCart(); renderTienda(); renderCartbar(); if(cartLines().length) openCheckout(); else closeSheet();
   });
+  P.querySelectorAll("input[name=aviso]").forEach(r=>r.onchange=()=>{P.querySelector("#mailwrap").hidden=r.value!=="email"});
   P.querySelectorAll("input[name=entrega]").forEach(r=>r.onchange=()=>{P.querySelector("#dirwrap").hidden=r.value!=="envio"});
   P.querySelector("#f-fecha").onchange=e=>{P.querySelector("#f-hora").innerHTML=horasOpts(e.target.value,"")};
   P.querySelector("#fo").onsubmit=async ev=>{ev.preventDefault();readForm();await enviarPedido()};
@@ -549,6 +553,7 @@ function openCheckout(){
 function readForm(){
   const P=$("#sheet-panel"); if(!P.querySelector("#fo")) return;
   form={nombre:P.querySelector("#f-nombre").value.trim(),tel:P.querySelector("#f-tel").value.trim(),
+    aviso:P.querySelector("input[name=aviso]:checked")?.value||"whatsapp",email:P.querySelector("#f-email").value.trim(),
     entrega:P.querySelector("input[name=entrega]:checked")?.value||"retiro",dir:P.querySelector("#f-dir").value.trim(),
     pago:P.querySelector("input[name=pago]:checked")?.value||"mp",fecha:P.querySelector("#f-fecha").value,hora:P.querySelector("#f-hora").value,nota:P.querySelector("#f-nota").value.trim()};
   try{localStorage.setItem("cp-form",JSON.stringify({...form,nota:""}))}catch(e){}
@@ -566,24 +571,28 @@ function horasOpts(f,sel){ // Lun a vie 10-20, sáb 10-14, dom cerrado
 function fechaLarga(f){return f?new Date(f+"T12:00:00").toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"}):""}
 const PAGOS=[["transf","Transferencia (código: Granjacp1)"],["cuentadni","Cuenta DNI (Banco Provincia)"],["mp","QR Mercado Pago"],["tarjeta","Débito / Crédito"],["efectivo","Efectivo"]];
 const PAGO_N=Object.fromEntries(PAGOS);
+const AVISOS=[["whatsapp","WhatsApp"],["sms","Mensaje de texto (SMS)"],["email","Email"]];
+const AVISO_N=Object.fromEntries(AVISOS);
 let enviando=false;
 async function enviarPedido(){
   if(enviando) return;
   if(form.nombre.split(/\s+/).filter(Boolean).length<2){toast("Poné nombre y apellido.");return}
   if(!form.fecha||!form.hora){toast("Elegí la fecha y la hora de entrega.");return}
+  if(form.aviso==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)){toast("Poné un email válido para el aviso.");return}
+  if(form.aviso!=="email"&&form.tel.replace(/\D/g,"").length<8){toast("Poné un celular para avisarte cuando esté listo.");return}
   if(form.entrega==="envio"&&!form.dir){toast("Falta la dirección de envío.");return}
   const ls=cartLines(); if(!ls.length) return;
   enviando=true;
   const hoy=hoyKey();
   const numero=Math.max(0,...S.pedidos.filter(p=>p.dia===hoy).map(p=>+p.numero||0))+1;
-  const ped={numero,dia:hoy,creado:Date.now(),estado:"pendiente",cliente:form.nombre,telefono:form.tel,fecha:form.fecha,hora:form.hora,entrega:form.entrega,
+  const ped={numero,dia:hoy,creado:Date.now(),estado:"pendiente",cliente:form.nombre,telefono:form.tel,aviso:form.aviso,email:form.aviso==="email"?form.email:"",fecha:form.fecha,hora:form.hora,entrega:form.entrega,
     direccion:form.entrega==="envio"?form.dir:"",pago:form.pago,nota:form.nota,
     items:ls.map(l=>({id:l.p.id,nombre:l.p.nombre,cant:l.q,unidad:l.p.unidad,subtotal:Math.round(l.total)})),
     total:Math.round(ls.reduce((a,l)=>a+l.total,0))};
   const ok=true;
   if(ok){
     const txt=`Hola Chicken Point! Quiero hacer un pedido:\n`+ped.items.map(i=>`- ${qty(i.cant,i.unidad)} ${i.nombre}: ${money(i.subtotal)}`).join("\n")+
-      `\nTotal: ${money(ped.total)}\nNombre: ${ped.cliente}\nTeléfono: ${ped.telefono}\nPara: ${fechaLarga(ped.fecha)}, ${ped.hora} hs\nEntrega: ${ped.entrega==="envio"?"Envío a "+ped.direccion:"Retiro en el local"}\nPago: ${PAGO_N[ped.pago]}`+(ped.nota?`\nAclaración: ${ped.nota}`:"");
+      `\nTotal: ${money(ped.total)}\nNombre: ${ped.cliente}\nTeléfono: ${ped.telefono}\nAviso cuando esté listo: ${AVISO_N[ped.aviso]}${ped.email?" ("+ped.email+")":""}\nPara: ${fechaLarga(ped.fecha)}, ${ped.hora} hs\nEntrega: ${ped.entrega==="envio"?"Envío a "+ped.direccion:"Retiro en el local"}\nPago: ${PAGO_N[ped.pago]}`+(ped.nota?`\nAclaración: ${ped.nota}`:"");
     const wa=n=>"https://wa.me/"+n+"?text="+encodeURIComponent(txt);
     $("#sheet-panel").innerHTML=`<div class="okbox"><div class="eyebrow">Último paso</div><h2 style="margin:6px 0">Mandanos el pedido por WhatsApp</h2>
       <p>Total ${money(ped.total)} con ${esc(PAGO_N[form.pago])}. Tocá uno de los botones y se abre WhatsApp con el pedido ya escrito.</p>
