@@ -255,7 +255,7 @@ nav.tabs a[aria-current="page"]{background:#ffffff;color:#111111}
 .pbox.promos h3{background:#111111}
 .prow.hl{background:#ffe1e1}
 .hero .facts span{background:var(--surface)}
-.contacto{background:#111111;color:#ffffff;padding-block:28px 120px;border-top:3px solid #d7262b}
+.contacto{background:linear-gradient(rgba(10,10,10,.62),rgba(10,10,10,.8)),var(--foto,none) center/cover no-repeat,#111111;color:#ffffff;padding-block:28px 120px;border-top:3px solid #d7262b}
 .contacto .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;line-height:1.55}
 .contacto h2{font-size:26px;color:#ffffff}.contacto h2 span{color:#ff3b3f}
 .contacto p{margin:4px 0 0;color:#cfcfcf}
@@ -299,6 +299,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   <div><b>Teléfono</b><a href="tel:+541130913326">11 3091-3326</a><b>WhatsApp</b><a href="https://wa.me/5491123205981" target="_blank" rel="noopener">11 2320-5981</a></div>
   <div><b>Email</b><a href="mailto:chickenpoint3326@gmail.com">chickenpoint3326@gmail.com</a></div>
 </div></footer>
+<script>
+(function(){ // Foto de Villa del Parque en el pie: cambia una vez por día (hora de Buenos Aires)
+  const F=["barrio-estacion","barrio-club-parque","barrio-shopping","barrio-juegos","barrio-plaza-torre","barrio-plaza-noche","barrio-colegio","barrio-pileta"];
+  const dia=Math.floor((Date.now()-3*3600e3)/864e5);
+  const el=document.getElementById("contacto"); if(el) el.style.setProperty("--foto",`url(fotos/${F[dia%F.length]}.jpg)`);
+})();
+</script>
 <div class="cartbar" id="cartbar" hidden><div class="wrap">
   <div><div class="tot num" id="cart-tot">$ 0</div></div>
   <div class="sp" id="cart-sum"></div>
