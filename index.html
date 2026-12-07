@@ -262,6 +262,8 @@ nav.tabs a[aria-current="page"]{background:#ffffff;color:#111111}
 .contacto b{display:block;color:#ff6b6e;font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
 .contacto a{color:#ffffff;font-weight:700;text-decoration:underline;text-decoration-color:#d7262b;text-underline-offset:3px;word-break:break-word}
 main{padding-bottom:32px}
+.aviso{margin:0;font-size:13px;color:var(--muted);font-weight:500}
+.aviso.box{background:color-mix(in srgb,var(--accent) 8%,transparent);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;color:var(--fg)}
 .catblock summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
 .catblock summary::-webkit-details-marker{display:none}
 .catblock summary h2{margin:0;flex-wrap:wrap;min-width:0}
@@ -298,7 +300,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   <div><b>Dirección</b>Av. Francisco Beiró 3326<br>CP 1419, Villa del Parque, CABA<br><a href="https://www.google.com/maps/search/?api=1&amp;query=Av.%20Francisco%20Beir%C3%B3%203326%2C%20CABA" target="_blank" rel="noopener">Ver en el mapa</a></div>
   <div><b>Teléfono</b><a href="tel:+541130913326">11 3091-3326</a><b>WhatsApp</b><a href="https://wa.me/5491123205981" target="_blank" rel="noopener">11 2320-5981</a></div>
   <div><b>Email</b><a href="mailto:chickenpoint3326@gmail.com">chickenpoint3326@gmail.com</a></div>
-  <div><b>Formas de pago</b>Transferencia (alias: Granjacp1)<br>Cuenta DNI · Banco Provincia<br>QR Mercado Pago<br>Débito / Crédito<br>Efectivo</div>
+  <div><b>Horarios</b>Lunes a viernes: 10 a 20 h<br>Sábados: 10 a 14 h<br>Domingos: cerrado</div>
+  <div><b>Formas de pago</b>Transferencia (código: Granjacp1)<br>Cuenta DNI · Banco Provincia<br>QR Mercado Pago<br>Débito / Crédito<br>Efectivo</div>
 </div></footer>
 <script>
 (function(){ // Foto de Villa del Parque en el pie: cambia una vez por día (hora de Buenos Aires)
@@ -517,15 +520,19 @@ function openCheckout(){
     <b class="num">${money(l.total)}</b></div>`).join("")}
     <div class="line" style="border:0"><b>Total</b><span></span><b class="num" style="font-size:20px">${money(tot)}</b></div></div>
   <form id="fo" class="fgrid">
-    <label class="f">Nombre<input type="text" id="f-nombre" required value="${esc(form.nombre)}" autocomplete="name"></label>
-    <label class="f">Teléfono / WhatsApp<input type="tel" id="f-tel" required value="${esc(form.tel)}" autocomplete="tel" placeholder="11 5555-5555"></label>
+    <label class="f">Nombre y apellido<input type="text" id="f-nombre" required value="${esc(form.nombre)}" autocomplete="name" placeholder="Ej.: Ana Pérez"></label>
+    <label class="f">Celular y/o teléfono<input type="tel" id="f-tel" required value="${esc(form.tel)}" autocomplete="tel" placeholder="11 5555-5555"></label>
     <div class="f full"><span class="f">Entrega</span><div class="seg">
       <label><input type="radio" name="entrega" value="retiro" ${form.entrega==="retiro"?"checked":""}> Retiro en el local</label>
       <label><input type="radio" name="entrega" value="envio" ${form.entrega==="envio"?"checked":""}> Envío a domicilio</label></div></div>
     <label class="f full" id="dirwrap" ${form.entrega==="envio"?"":"hidden"}>Dirección<input type="text" id="f-dir" value="${esc(form.dir)}" autocomplete="street-address" placeholder="Calle, altura, piso"></label>
+    <label class="f">Fecha de entrega<input type="date" id="f-fecha" required min="${fechaMin()}" value="${esc(form.fecha||"")}"></label>
+    <label class="f">Hora de entrega<select id="f-hora" required>${horasOpts(form.fecha,form.hora)}</select></label>
+    <p class="full aviso">Horario: lunes a viernes de 10 a 20 h · sábados de 10 a 14 h · domingos cerrado.</p>
     <div class="f full"><span class="f">Forma de pago</span><div class="seg">
       ${PAGOS.map(([k,n])=>`<label><input type="radio" name="pago" value="${k}" ${form.pago===k?"checked":""}> ${esc(n)}</label>`).join("")}</div></div>
     <label class="f full">Aclaraciones<textarea id="f-nota" rows="2" placeholder="Ej.: milanesas cortadas finitas">${esc(form.nota)}</textarea></label>
+    <div class="full aviso box"><b>Pedidos por adelantado.</b> Los pedidos especiales y en cantidad llevan una seña del 50%. Si necesitás cancelar, avisanos con 24 hs de anticipación.</div>
     <button class="btn pri full" type="submit" style="padding:14px;font-size:17px">Confirmar pedido · ${money(tot)}</button>
   </form>`;
   $("#sheet").hidden=false;
@@ -536,33 +543,47 @@ function openCheckout(){
     saveCart(); renderTienda(); renderCartbar(); if(cartLines().length) openCheckout(); else closeSheet();
   });
   P.querySelectorAll("input[name=entrega]").forEach(r=>r.onchange=()=>{P.querySelector("#dirwrap").hidden=r.value!=="envio"});
+  P.querySelector("#f-fecha").onchange=e=>{P.querySelector("#f-hora").innerHTML=horasOpts(e.target.value,"")};
   P.querySelector("#fo").onsubmit=async ev=>{ev.preventDefault();readForm();await enviarPedido()};
 }
 function readForm(){
   const P=$("#sheet-panel"); if(!P.querySelector("#fo")) return;
   form={nombre:P.querySelector("#f-nombre").value.trim(),tel:P.querySelector("#f-tel").value.trim(),
     entrega:P.querySelector("input[name=entrega]:checked")?.value||"retiro",dir:P.querySelector("#f-dir").value.trim(),
-    pago:P.querySelector("input[name=pago]:checked")?.value||"mp",nota:P.querySelector("#f-nota").value.trim()};
+    pago:P.querySelector("input[name=pago]:checked")?.value||"mp",fecha:P.querySelector("#f-fecha").value,hora:P.querySelector("#f-hora").value,nota:P.querySelector("#f-nota").value.trim()};
   try{localStorage.setItem("cp-form",JSON.stringify({...form,nota:""}))}catch(e){}
 }
-const PAGOS=[["transf","Transferencia (alias: Granjacp1)"],["cuentadni","Cuenta DNI (Banco Provincia)"],["mp","QR Mercado Pago"],["tarjeta","Débito / Crédito"],["efectivo","Efectivo"]];
+function fechaMin(){return new Date(Date.now()-3*3600e3).toISOString().slice(0,10)} // hoy en Buenos Aires
+function horasOpts(f,sel){ // Lun a vie 10-20, sáb 10-14, dom cerrado
+  if(!f) return `<option value="">Elegí primero la fecha</option>`;
+  const dow=new Date(f+"T12:00:00").getDay(), fin=dow===0?0:dow===6?14*60:20*60;
+  if(!fin) return `<option value="">Domingos cerrado: elegí otro día</option>`;
+  const n=new Date(Date.now()-3*3600e3), ahora=f===fechaMin()?n.getUTCHours()*60+n.getUTCMinutes()+60:0;
+  let o="";
+  for(let m=600;m<fin;m+=30){ if(m<ahora) continue; const h=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); o+=`<option ${h===sel?"selected":""}>${h}</option>`; }
+  return o?`<option value="">Elegí un horario</option>`+o:`<option value="">No quedan horarios hoy: elegí otro día</option>`;
+}
+function fechaLarga(f){return f?new Date(f+"T12:00:00").toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"}):""}
+const PAGOS=[["transf","Transferencia (código: Granjacp1)"],["cuentadni","Cuenta DNI (Banco Provincia)"],["mp","QR Mercado Pago"],["tarjeta","Débito / Crédito"],["efectivo","Efectivo"]];
 const PAGO_N=Object.fromEntries(PAGOS);
 let enviando=false;
 async function enviarPedido(){
   if(enviando) return;
+  if(form.nombre.split(/\s+/).filter(Boolean).length<2){toast("Poné nombre y apellido.");return}
+  if(!form.fecha||!form.hora){toast("Elegí la fecha y la hora de entrega.");return}
   if(form.entrega==="envio"&&!form.dir){toast("Falta la dirección de envío.");return}
   const ls=cartLines(); if(!ls.length) return;
   enviando=true;
   const hoy=hoyKey();
   const numero=Math.max(0,...S.pedidos.filter(p=>p.dia===hoy).map(p=>+p.numero||0))+1;
-  const ped={numero,dia:hoy,creado:Date.now(),estado:"pendiente",cliente:form.nombre,telefono:form.tel,entrega:form.entrega,
+  const ped={numero,dia:hoy,creado:Date.now(),estado:"pendiente",cliente:form.nombre,telefono:form.tel,fecha:form.fecha,hora:form.hora,entrega:form.entrega,
     direccion:form.entrega==="envio"?form.dir:"",pago:form.pago,nota:form.nota,
     items:ls.map(l=>({id:l.p.id,nombre:l.p.nombre,cant:l.q,unidad:l.p.unidad,subtotal:Math.round(l.total)})),
     total:Math.round(ls.reduce((a,l)=>a+l.total,0))};
   const ok=true;
   if(ok){
     const txt=`Hola Chicken Point! Quiero hacer un pedido:\n`+ped.items.map(i=>`- ${qty(i.cant,i.unidad)} ${i.nombre}: ${money(i.subtotal)}`).join("\n")+
-      `\nTotal: ${money(ped.total)}\nNombre: ${ped.cliente}\nTeléfono: ${ped.telefono}\nEntrega: ${ped.entrega==="envio"?"Envío a "+ped.direccion:"Retiro en el local"}\nPago: ${PAGO_N[ped.pago]}`+(ped.nota?`\nAclaración: ${ped.nota}`:"");
+      `\nTotal: ${money(ped.total)}\nNombre: ${ped.cliente}\nTeléfono: ${ped.telefono}\nPara: ${fechaLarga(ped.fecha)}, ${ped.hora} hs\nEntrega: ${ped.entrega==="envio"?"Envío a "+ped.direccion:"Retiro en el local"}\nPago: ${PAGO_N[ped.pago]}`+(ped.nota?`\nAclaración: ${ped.nota}`:"");
     const wa=n=>"https://wa.me/"+n+"?text="+encodeURIComponent(txt);
     $("#sheet-panel").innerHTML=`<div class="okbox"><div class="eyebrow">Último paso</div><h2 style="margin:6px 0">Mandanos el pedido por WhatsApp</h2>
       <p>Total ${money(ped.total)} con ${esc(PAGO_N[form.pago])}. Tocá uno de los botones y se abre WhatsApp con el pedido ya escrito.</p>
@@ -652,6 +673,7 @@ function renderPantalla(){
         <div class="h"><span class="n num">#${esc(p.numero)}</span><span class="t">${esc(hace(p.creado))}</span></div>
         <div class="c">${esc(p.cliente||"Sin nombre")}${p.telefono?` · <span class="num">${esc(p.telefono)}</span>`:""}</div>
         <ul>${(p.items||[]).map(it=>`<li><b class="num">${esc(qty(it.cant,it.unidad))}</b> ${esc(it.nombre)}</li>`).join("")}</ul>
+        ${p.fecha?`<div style="font-size:13px"><b>Para:</b> ${esc(fechaLarga(p.fecha))}, ${esc(p.hora||"")} hs</div>`:""}
         ${p.nota?`<div style="font-size:13px"><b>Nota:</b> ${esc(p.nota)}</div>`:""}
         <div class="tags"><span>${p.entrega==="envio"?"🛵 Envío":"🏪 Retira"}</span><span>${esc(PAGO_N[p.pago]||p.pago||"")}</span><span class="num">${money(p.total)}</span>${p.direccion?`<span>${esc(p.direccion)}</span>`:""}</div>
         <div class="b">${PREV[k]?`<button class="btn sm ghost" data-back="${esc(p.id)}" aria-label="Volver a ${EST_N[PREV[k]]}">↩</button>`:""}
