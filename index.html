@@ -12,7 +12,7 @@
   --ok:#1f9d55; --warn:#d98a00; --crit:#d7262b;
   --f-display:"Lilita One","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;
   --f-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --r:14px; --shadow:0 1px 2px rgba(22,36,94,.08),0 4px 14px rgba(22,36,94,.07);
+  --r:14px; --veil:rgba(246,244,239,.80); --shadow:0 1px 2px rgba(22,36,94,.08),0 4px 14px rgba(22,36,94,.07);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0e1230; --surface:#171c42; --surface-2:#1f2552; --fg:#eef0fa; --muted:#a5abc8; --line:#2c3366;
@@ -20,16 +20,19 @@
   --st-pend-bg:#3b1a24; --st-prep-bg:#3a2e10; --st-listo-bg:#123222; --st-ent-bg:#23284a;
   --st-pend:#ff6b6f; --st-prep:#ffbe33; --st-listo:#3ccf7d; --st-ent:#9aa1bf;
   --ok:#3ccf7d; --warn:#ffbe33; --crit:#ff5a5e; --shadow:0 1px 2px rgba(0,0,0,.3);
-  color-scheme:dark}}
+  --veil:rgba(14,18,48,.78); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e1230; --surface:#171c42; --surface-2:#1f2552; --fg:#eef0fa; --muted:#a5abc8; --line:#2c3366;
   --brand:#22348a; --hi:#ffcf4d; --accent:#ff4b4f;
   --st-pend-bg:#3b1a24; --st-prep-bg:#3a2e10; --st-listo-bg:#123222; --st-ent-bg:#23284a;
   --st-pend:#ff6b6f; --st-prep:#ffbe33; --st-listo:#3ccf7d; --st-ent:#9aa1bf;
   --ok:#3ccf7d; --warn:#ffbe33; --crit:#ff5a5e; --shadow:0 1px 2px rgba(0,0,0,.3);
-  color-scheme:dark}
+  --veil:rgba(14,18,48,.78); color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
+html{background:var(--bg)}
+body{background:transparent;color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
+.barrio{position:fixed;inset:0;z-index:-1;background:url(fondo-barrio.jpg) center bottom/cover no-repeat}
+.barrio::after{content:"";position:absolute;inset:0;background:var(--veil)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--brand)}
 h1,h2,h3{font-family:var(--f-display);font-weight:400;letter-spacing:.2px;text-wrap:balance;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -239,13 +242,14 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:70
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
-</head><body><header class="top">
+</head><body><div class="barrio" aria-hidden="true"></div>
+<header class="top">
   <div class="wrap">
     <a class="logo" href="#tienda">Chicken <b>Point</b> <small>Villa del Parque</small></a>
     <nav class="tabs" aria-label="Secciones">
       <a href="#tienda" data-v="tienda">Tienda</a>
       <a href="#precios" data-v="precios">Lista de precios</a>
-      <span class="dot" id="dot-ped" hidden></span><span class="dot" id="dot-ins" hidden></span>
+      <span hidden><span class="dot" id="dot-ped"></span><span class="dot" id="dot-ins"></span></span>
     </nav>
   </div>
 </header>
