@@ -595,6 +595,12 @@ const PAGOS=[["transf","Transferencia (código: Granjacp1)"],["cuentadni","Cuent
 const PAGO_N=Object.fromEntries(PAGOS);
 const AVISOS=[["whatsapp","WhatsApp"],["sms","Mensaje de texto (SMS)"],["email","Email"]];
 const AVISO_N=Object.fromEntries(AVISOS);
+function codigoPedido(p){ // pedido comprimido para pegar en el panel (base64 url-safe)
+  const o={n:p.cliente,t:p.telefono,a:p.aviso,e:p.email,f:p.fecha,h:p.hora,en:p.entrega,d:p.direccion,pg:p.pago,no:p.nota,tot:p.total,
+    i:p.items.map(i=>[i.id,i.cant,i.nombre,i.unidad,i.subtotal])};
+  const b=new TextEncoder().encode(JSON.stringify(o)); let bin=""; b.forEach(x=>bin+=String.fromCharCode(x));
+  return "CP1."+btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
 let enviando=false;
 async function enviarPedido(){
   if(enviando) return;
@@ -613,8 +619,9 @@ async function enviarPedido(){
     total:Math.round(ls.reduce((a,l)=>a+l.total,0))};
   const ok=true;
   if(ok){
-    const txt=`Hola Chicken Point! Quiero hacer un pedido:\n`+ped.items.map(i=>`- ${qty(i.cant,i.unidad)} ${i.nombre}: ${money(i.subtotal)}`).join("\n")+
+    let txt=`Hola Chicken Point! Quiero hacer un pedido:\n`+ped.items.map(i=>`- ${qty(i.cant,i.unidad)} ${i.nombre}: ${money(i.subtotal)}`).join("\n")+
       `\nTotal: ${money(ped.total)}\nNombre: ${ped.cliente}\nTeléfono: ${ped.telefono}\nAviso cuando esté listo: ${AVISO_N[ped.aviso]}${ped.email?" ("+ped.email+")":""}\nPara: ${fechaLarga(ped.fecha)}, ${ped.hora} hs\nEntrega: ${ped.entrega==="envio"?"Envío a "+ped.direccion:"Retiro en el local"}\nPago: ${PAGO_N[ped.pago]}`+(ped.nota?`\nAclaración: ${ped.nota}`:"");
+    txt+=`\n\nCódigo de pedido: ${codigoPedido(ped)}`; // lo usa el panel para cargar el pedido en la cocina
     const wa=n=>"https://wa.me/"+n+"?text="+encodeURIComponent(txt);
     $("#sheet-panel").innerHTML=`<div class="okbox"><div class="eyebrow">Último paso</div><h2 style="margin:6px 0">Mandanos el pedido por WhatsApp</h2>
       <p>Total ${money(ped.total)} con ${esc(PAGO_N[form.pago])}. Tocá uno de los botones y se abre WhatsApp con el pedido ya escrito.</p>
