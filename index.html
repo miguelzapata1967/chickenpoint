@@ -399,14 +399,15 @@ const qty = (q,u)=> u==="kg" ? nf.format(q)+" kg" : nf.format(q)+(u==="bolsa"?(q
 const stepOf = p=> p.unidad==="kg" ? 0.5 : 1;
 
 // ---------- Capa de datos: base compartida o demo local ----------
-const S = {productos:[],insumos:[],pedidos:[]};
-const loaded = {productos:false,insumos:false,pedidos:false};
+const S = {productos:[],insumos:[],pedidos:[],mermas:[]};
+const loaded = {productos:false,insumos:false,pedidos:false,mermas:false};
 let store = null, mode = "cargando";
 
 function localStore(){
   const KEY="cp-demo-v1";
   let data; try{data=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
   if(!data){data={productos:{},insumos:{},pedidos:{}};for(const c of ["productos","insumos"])for(const d of SEED[c])data[c][d.id]=d;}
+  data.mermas=data.mermas||{};
   const subs={};
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
   const emit=c=>(subs[c]||[]).forEach(f=>f(Object.entries(data[c]).map(([id,v])=>({...v,id}))));
@@ -423,6 +424,7 @@ function dbStore(db){
   return {
     sub(c,cb,err){
       let q=db.collection(c); if(c==="pedidos") q=q.orderBy("creado","desc").limit(150);
+      if(c==="mermas") q=q.orderBy("creado","desc").limit(1000);
       return q.onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),err);
     },
     set:(c,id,v)=>{const o={...v};delete o.id;return db.collection(c).doc(id).set(o)},
@@ -447,7 +449,7 @@ async function boot(){
 let usuario=null, suscripto=false;
 function suscribir(){
   if(suscripto) return; suscripto=true;
-  const cols = MODO==="cliente" ? ["productos","insumos"] : ["productos","insumos","pedidos"];
+  const cols = MODO==="cliente" ? ["productos","insumos"] : ["productos","insumos","pedidos","mermas"];
   if(MODO==="cliente"){ S.pedidos=[]; loaded.pedidos=true; }
   const t=setTimeout(()=>{ if(!loaded.productos) toast("No se pudo conectar con los datos todavía. Reintentando…") },10000);
   for(const c of cols){
@@ -935,9 +937,16 @@ function renderInsumos(){
         <label class="f">Mínimo<input type="number" step="any" name="minimo" value="${esc(+i.minimo||0)}"></label>
         <label class="f">Ideal<input type="number" step="any" name="maximo" value="${esc(+i.maximo||0)}"></label>
         <label class="f">Uso diario<input type="number" step="any" name="consumoDiario" value="${esc(+i.consumoDiario||0)}"></label>
+        <label class="f">Costo $ por ${esc(i.unidad==="kg"?"kg":"unidad")}<input type="number" step="any" min="0" name="costo" value="${esc(+i.costo||0)}"></label>
         <label class="f">Nombre<input type="text" name="nombre" value="${esc(i.nombre)}"></label>
         <div class="f" style="justify-content:flex-end;flex-direction:row;gap:6px;align-items:end"><button class="btn brand sm" type="submit">Guardar</button>
         <button class="btn ghost sm" type="button" data-delins="${esc(i.id)}">Eliminar</button></div>
+      </form></details>
+      <details><summary>Registrar desperdicio</summary><form class="fgrid" data-merma="${esc(i.id)}">
+        <label class="f">Cantidad (${esc(i.unidad==="kg"?"kg":i.unidad)})<input type="number" step="any" min="0" name="cant" required></label>
+        <label class="f">Motivo<select name="motivo">${MOTIVOS.map(m=>`<option>${m}</option>`).join("")}</select></label>
+        <label class="f" style="grid-column:1/-1">Detalle (opcional)<input type="text" name="nota" placeholder="Ej.: se cortó la cadena de frío"></label>
+        <div class="f" style="justify-content:flex-end;flex-direction:row;align-items:end"><button class="btn pri sm" type="submit">Descontar como pérdida</button></div>
       </form></details>
     </article>`;
   }
@@ -948,8 +957,33 @@ function renderInsumos(){
     <label class="f" style="flex:0 1 110px">Stock<input type="number" id="ni-stock" step="any" required></label>
     <label class="f" style="flex:0 1 110px">Mínimo<input type="number" id="ni-min" step="any" required></label>
     <label class="f" style="flex:0 1 110px">Ideal<input type="number" id="ni-max" step="any"></label>
-    <button class="btn pri" type="submit">Agregar</button></form>`;
+    <button class="btn pri" type="submit">Agregar</button></form>`+mermasHTML();
   el.innerHTML=html;
+  const mes=el.querySelector("#mermas-mes"); if(mes) mes.onchange=e=>{mesMermas=e.target.value;renderInsumos()};
+  el.querySelector("#mermas-csv")?.addEventListener("click",mermasCSV);
+}
+const MOTIVOS=["Vencido","Merma de corte / limpieza","Roto o en mal estado","Cadena de frío","Devolución de cliente","Otro"];
+let mesMermas=new Date(Date.now()-3*3600e3).toISOString().slice(0,7);
+const mermasDelMes=()=>S.mermas.filter(m=>(m.fecha||"").slice(0,7)===mesMermas).sort((a,b)=>b.creado-a.creado);
+function mermasHTML(){
+  const ms=mermasDelMes(), tot=ms.reduce((a,m)=>a+(+m.valor||0),0), por={};
+  for(const m of ms){ const k=m.nombre||m.insumo; por[k]=por[k]||{cant:0,valor:0,unidad:m.unidad}; por[k].cant+=+m.cant||0; por[k].valor+=+m.valor||0; }
+  const filas=Object.entries(por).sort((a,b)=>b[1].valor-a[1].valor);
+  return `<section class="card" style="margin-top:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div><div class="eyebrow">Contabilidad</div><h2 style="margin:2px 0">Desperdicios y pérdidas</h2></div>
+    <div style="display:flex;gap:8px;align-items:center"><input type="month" id="mermas-mes" value="${esc(mesMermas)}"><button class="btn sm" id="mermas-csv" ${ms.length?"":"disabled"}>Descargar para el contador (CSV)</button></div></div>
+    <div class="kpis" style="margin:12px 0"><div class="card kpi crit"><b class="num">${money(tot)}</b>perdido en el mes</div><div class="card kpi"><b class="num">${ms.length}</b>registros</div></div>
+    ${ms.length?`<div class="scrollx"><table class="atable"><thead><tr><th>Insumo</th><th>Cantidad</th><th>Valor</th></tr></thead><tbody>${filas.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="num">${esc(qty(v.cant,v.unidad))}</td><td class="num">${money(v.valor)}</td></tr>`).join("")}</tbody></table></div>
+    <details style="margin-top:10px"><summary>Ver detalle (${ms.length})</summary><div class="scrollx"><table class="atable"><thead><tr><th>Fecha</th><th>Insumo</th><th>Cantidad</th><th>Motivo</th><th>Valor</th><th>Detalle</th><th>Cargó</th></tr></thead><tbody>
+      ${ms.map(m=>`<tr><td>${esc(new Date(m.creado).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))}</td><td>${esc(m.nombre)}</td><td class="num">${esc(qty(+m.cant||0,m.unidad))}</td><td>${esc(m.motivo)}</td><td class="num">${money(m.valor)}</td><td>${esc(m.nota||"")}</td><td>${esc(m.usuario||"")}</td></tr>`).join("")}</tbody></table></div></details>`
+      :`<p class="muted" style="margin:0">No hay desperdicios registrados en este mes. Se cargan desde cada insumo, en "Registrar desperdicio".</p>`}
+    <p class="muted" style="font-size:12px;margin:10px 0 0">El valor se calcula con el "Costo $" de cada insumo (en Ajustar valores) al momento de registrar.</p></section>`;
+}
+function mermasCSV(){
+  const ms=mermasDelMes(), q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const rows=[["Fecha","Insumo","Cantidad","Unidad","Motivo","Costo unitario","Valor perdido","Detalle","Cargó"].map(q).join(";")]
+    .concat(ms.map(m=>[new Date(m.creado).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"}),m.nombre,String(m.cant).replace(".",","),m.unidad,m.motivo,m.costo,m.valor,m.nota,m.usuario].map(q).join(";")));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv"})); a.download=`desperdicios-${mesMermas}.csv`; a.click();
 }
 const confirmando=new Set();
 $("#v-insumos").addEventListener("submit",async e=>{
@@ -959,6 +993,12 @@ $("#v-insumos").addEventListener("submit",async e=>{
     await safe(store.update("insumos",i.id,{stock:+((+i.stock||0)+v).toFixed(3),repuesto:Date.now()}),`${i.nombre}: +${nf.format(v)}`);}
   else if(f.dataset.cfg){const o={};for(const inp of f.querySelectorAll("input")) o[inp.name]=inp.type==="number"?(parseFloat(inp.value)||0):inp.value.trim();
     await safe(store.update("insumos",f.dataset.cfg,o),"Guardado");}
+  else if(f.dataset.merma){const i=S.insumos.find(x=>x.id===f.dataset.merma); const cant=parseFloat(f.cant.value);
+    if(!i||!(cant>0)){toast("Ingresá cuánto se desperdició.");return}
+    const costo=+i.costo||0, ahora=Date.now();
+    const ok=await safe(store.set("mermas",store.newId(),{insumo:i.id,nombre:i.nombre,unidad:i.unidad,cant,motivo:f.motivo.value,nota:f.nota.value.trim(),costo,valor:Math.round(cant*costo),
+      creado:ahora,fecha:new Date(ahora-3*3600e3).toISOString().slice(0,10),usuario:(typeof usuario!=="undefined"&&usuario?.email)||""}));
+    if(ok) await safe(store.update("insumos",i.id,{stock:Math.max(0,+((+i.stock||0)-cant).toFixed(3))}),`${i.nombre}: −${nf.format(cant)} registrado como pérdida${costo?"":" (sin costo cargado)"}`);}
   else if(f.id==="new-ins"){const nombre=$("#ni-nombre").value.trim(); if(!nombre) return;
     const id=nombre.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||store.newId();
     await safe(store.set("insumos",id,{nombre,unidad:$("#ni-unidad").value,stock:parseFloat($("#ni-stock").value)||0,minimo:parseFloat($("#ni-min").value)||0,maximo:parseFloat($("#ni-max").value)||0,consumoDiario:0}),"Insumo agregado");}
