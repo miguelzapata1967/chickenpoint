@@ -263,6 +263,7 @@ nav.tabs a[aria-current="page"]{background:#ffffff;color:#111111}
 .contacto b{display:block;color:#ff6b6e;font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
 .contacto a{color:#ffffff;font-weight:700;text-decoration:underline;text-decoration-color:#d7262b;text-underline-offset:3px;word-break:break-word}
 main{padding-bottom:32px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 </style>
 
 </head><body><header class="top">
@@ -330,7 +331,7 @@ const S = {productos:[],insumos:[],pedidos:[]};
 const loaded = {productos:false,insumos:false,pedidos:false};
 let store = null, mode = "cargando";
 
-const WHATSAPP = "5491123205981"; // número del local con código país, ej.: 5491155555555
+const WHATSAPP = [["5491123205981","11 2320-5981"],["5491130913326","11 3091-3326"]]; // números del local: [con código país, como se muestra]
 function localStore(){
   const KEY="cp-demo-v1";
   let data=null;
@@ -550,11 +551,11 @@ async function enviarPedido(){
   if(ok){
     const txt=`Hola Chicken Point! Quiero hacer un pedido:\n`+ped.items.map(i=>`- ${qty(i.cant,i.unidad)} ${i.nombre}: ${money(i.subtotal)}`).join("\n")+
       `\nTotal: ${money(ped.total)}\nNombre: ${ped.cliente}\nTeléfono: ${ped.telefono}\nEntrega: ${ped.entrega==="envio"?"Envío a "+ped.direccion:"Retiro en el local"}\nPago: ${PAGO_N[ped.pago]}`+(ped.nota?`\nAclaración: ${ped.nota}`:"");
-    const wa="https://wa.me/"+(WHATSAPP||"")+"?text="+encodeURIComponent(txt);
+    const wa=n=>"https://wa.me/"+n+"?text="+encodeURIComponent(txt);
     $("#sheet-panel").innerHTML=`<div class="okbox"><div class="eyebrow">Último paso</div><h2 style="margin:6px 0">Mandanos el pedido por WhatsApp</h2>
-      <p>Total ${money(ped.total)} con ${esc(PAGO_N[form.pago])}. Tocá el botón y se abre WhatsApp con el pedido ya escrito.</p>
-      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn pri" href="${esc(wa)}" target="_blank" rel="noopener" id="wa" style="padding:14px 20px;font-size:17px">Enviar por WhatsApp</a><button class="btn" id="ok2">Volver</button></div></div>`;
-    $("#wa").onclick=()=>{cart={};saveCart();renderTienda();renderCartbar();};
+      <p>Total ${money(ped.total)} con ${esc(PAGO_N[form.pago])}. Tocá uno de los botones y se abre WhatsApp con el pedido ya escrito.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${WHATSAPP.map(([n,t])=>`<a class="btn pri wa" href="${esc(wa(n))}" target="_blank" rel="noopener" style="padding:14px 20px;font-size:17px">Enviar al ${esc(t)}</a>`).join("")}<button class="btn" id="ok2">Volver</button></div></div>`;
+    document.querySelectorAll("#sheet-panel .wa").forEach(a=>a.onclick=()=>{cart={};saveCart();renderTienda();renderCartbar();});
     $("#ok2").onclick=closeSheet;
     renderTienda(); renderCartbar();
   }
